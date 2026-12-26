@@ -1,0 +1,141 @@
+
+/* LOGIN PAGE */
+
+.login-page {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #edf5ef, #dcece1);
+  padding: 30px 7%;
+  position: relative;
+}
+
+.back-home {
+  color: #176b45;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.login-container {
+  width: 100%;
+  max-width: 440px;
+  margin: 45px auto 0;
+}
+
+.login-heading {
+  text-align: center;
+  margin-bottom: 28px;
+}
+
+.login-logo {
+  margin: 0 auto 14px;
+}
+
+.login-heading h1 {
+  font-size: 23px;
+  letter-spacing: 2px;
+  color: #123e2c;
+}
+
+.login-heading p {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  color: #527461;
+  margin-top: 5px;
+}
+
+.login-card {
+  background: white;
+  padding: 38px;
+  border-radius: 12px;
+  box-shadow: 0 15px 45px rgba(24, 80, 49, 0.10);
+}
+
+.login-card h2 {
+  font-size: 25px;
+  color: #173d2d;
+  margin-bottom: 8px;
+}
+
+.login-description {
+  font-size: 13px;
+  color: #758078;
+  margin-bottom: 28px;
+}
+
+.login-card form {
+  display: flex;
+  flex-direction: column;
+}
+
+.login-card label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #40544b;
+  margin-bottom: 8px;
+}
+
+.login-card input {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #dce5de;
+  border-radius: 6px;
+  font-size: 13px;
+  margin-bottom: 20px;
+  outline: none;
+}
+
+.login-card input:focus {
+  border-color: #176b45;
+}
+
+.portal-submit {
+  padding: 14px;
+  border: none;
+  border-radius: 6px;
+  background: #176b45;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 5px;
+  cursor: pointer;
+  opacity: 1;
+  transition: background 0.2s ease, opacity 0.2s ease;
+}
+
+.portal-submit:hover:not(:disabled) {
+  background: #105436;
+  cursor: pointer;
+}
+
+.portal-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.login-notice {
+  font-size: 11px;
+  color: #7b887f;
+  line-height: 1.7;
+  text-align: center;
+  margin-top: 22px;
+}
+
+.login-footer {
+  text-align: center;
+  color: #718078;
+  font-size: 11px;
+  margin-top: 25px;
+}
+
+@media (max-width: 500px) {
+  .login-page {
+    padding: 22px 5%;
+  }
+
+  .login-card {
+    padding: 28px 22px;
+  }
+
+  .login-container {
+    margin-top: 35px;
+  }
+}
