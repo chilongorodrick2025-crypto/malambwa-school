@@ -17,7 +17,9 @@ import {
   Trash2,
   X,
   ArrowLeft,
-  GraduationCap
+  GraduationCap,
+  FileDown,
+  BarChart3
 } from 'lucide-react'
 import { supabase } from './lib/supabase'
 import './App.css'
@@ -292,6 +294,49 @@ const emptyResult = {
   term: 'Term 1',
   academic_year: String(new Date().getFullYear()),
   score: ''
+}
+
+// ECZ-aligned School Certificate/GCE grading bands used by this system.
+function getGrade(score) {
+  const mark = Number(score)
+  if (mark >= 75) return { grade: '1', description: 'Upper Distinction' }
+  if (mark >= 70) return { grade: '2', description: 'Lower Distinction' }
+  if (mark >= 65) return { grade: '3', description: 'Upper Merit' }
+  if (mark >= 60) return { grade: '4', description: 'Lower Merit' }
+  if (mark >= 55) return { grade: '5', description: 'Upper Credit' }
+  if (mark >= 50) return { grade: '6', description: 'Lower Credit' }
+  if (mark >= 45) return { grade: '7', description: 'Upper Satisfactory' }
+  if (mark >= 40) return { grade: '8', description: 'Lower Satisfactory' }
+  return { grade: '9', description: 'Fail (Unsatisfactory)' }
+}
+
+function escapeReportText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[character]))
+}
+
+function printStudentReport(student, results) {
+  if (!student || !results || results.length === 0) return
+  const rows = results.map(result => {
+    const grade = getGrade(result.score)
+    return `<tr><td>${escapeReportText(result.subject)}</td><td>${escapeReportText(result.term)}</td><td>${escapeReportText(result.academic_year)}</td><td>${Number(result.score).toFixed(2)}%</td><td>${grade.grade}</td><td>${grade.description}</td></tr>`
+  }).join('')
+  const average = results.reduce((sum, result) => sum + Number(result.score || 0), 0) / results.length
+  const passed = results.filter(result => Number(result.score) >= 40).length
+  const popup = window.open('', '_blank', 'width=900,height=700')
+  if (!popup) {
+    window.alert('Please allow pop-ups for this website to generate the report.')
+    return
+  }
+  popup.document.write(`<!doctype html><html><head><title>Academic Report - ${escapeReportText(student.first_name)} ${escapeReportText(student.last_name)}</title><style>
+    body{font-family:Arial,sans-serif;color:#172b24;padding:35px}h1,h2{color:#123e2c}header{text-align:center;border-bottom:3px solid #176b45;padding-bottom:18px;margin-bottom:25px}header h1{font-size:22px;margin:0 0 6px}header p{margin:4px;color:#52635a}.details{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}.details div{padding:9px;background:#f3f7f4}.summary{display:flex;gap:12px;margin:20px 0}.summary div{flex:1;border:1px solid #dce6de;padding:14px;text-align:center}.summary strong{display:block;font-size:20px;color:#176b45;margin-top:5px}table{width:100%;border-collapse:collapse;margin-top:15px}th,td{padding:10px;border:1px solid #dce6de;text-align:left;font-size:12px}th{background:#edf5ef}footer{margin-top:35px;font-size:11px;color:#68776e;text-align:center}.note{font-size:11px;color:#68776e;margin-top:18px}@media print{body{padding:0}.no-print{display:none}}
+    </style></head><body><header><h1>MALAMBWA SECONDARY SCHOOL</h1><p>STUDENT ACADEMIC PERFORMANCE REPORT</p></header>
+    <div class="details"><div><b>Student Name:</b> ${escapeReportText(student.first_name)} ${escapeReportText(student.last_name)}</div><div><b>Student Number:</b> ${escapeReportText(student.student_number)}</div><div><b>Class:</b> ${escapeReportText(student.class_name)}</div><div><b>Report Date:</b> ${new Date().toLocaleDateString()}</div></div>
+    <div class="summary"><div>Subjects Recorded<strong>${results.length}</strong></div><div>Average Score<strong>${average.toFixed(2)}%</strong></div><div>Pass Rate<strong>${((passed/results.length)*100).toFixed(1)}%</strong></div></div>
+    <h2>Subject Results</h2><table><thead><tr><th>Subject</th><th>Term</th><th>Year</th><th>Score</th><th>Grade</th><th>Performance</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="note">Grading guide: ECZ-aligned School Certificate/GCE bands. Grade bands are provided as an academic reference and do not represent an official ECZ-issued result.</p><footer>Malambwa Secondary School | Academic Records</footer><script>window.onload=()=>window.print();</script></body></html>`)
+  popup.document.close()
 }
 
 function AdminDashboard({ profile }) {
@@ -730,6 +775,41 @@ function AdminDashboard({ profile }) {
     )
   })
 
+  const totalMarks = results.reduce((sum, item) => sum + Number(item.score || 0), 0)
+  const overallAverage = results.length ? totalMarks / results.length : 0
+  const passedResults = results.filter(item => Number(item.score) >= 40).length
+  const failedResults = results.length - passedResults
+  const gradeCounts = results.reduce((counts, item) => {
+    const grade = getGrade(item.score).grade
+    counts[grade] = (counts[grade] || 0) + 1
+    return counts
+  }, {})
+  const classPerformance = Object.values(results.reduce((groups, item) => {
+    const student = students.find(person => person.id === item.student_id)
+    const className = student?.class_name || 'Unassigned'
+    if (!groups[className]) groups[className] = { className, total: 0, count: 0, passes: 0 }
+    groups[className].total += Number(item.score || 0)
+    groups[className].count += 1
+    if (Number(item.score) >= 40) groups[className].passes += 1
+    return groups
+  }, {})).map(group => ({
+    ...group,
+    average: group.total / group.count,
+    passRate: (group.passes / group.count) * 100
+  })).sort((a, b) => a.className.localeCompare(b.className))
+  const subjectPerformance = Object.values(results.reduce((groups, item) => {
+    const subject = item.subject || 'Unspecified'
+    if (!groups[subject]) groups[subject] = { subject, total: 0, count: 0, passes: 0 }
+    groups[subject].total += Number(item.score || 0)
+    groups[subject].count += 1
+    if (Number(item.score) >= 40) groups[subject].passes += 1
+    return groups
+  }, {})).map(group => ({
+    ...group,
+    average: group.total / group.count,
+    passRate: (group.passes / group.count) * 100
+  })).sort((a, b) => a.subject.localeCompare(b.subject))
+
   return (
     <div className="dashboard-page">
       <header className="dashboard-header">
@@ -898,6 +978,55 @@ function AdminDashboard({ profile }) {
           </div>
         </section>
 
+        <section className="student-management performance-analytics">
+          <div className="student-management-heading">
+            <div>
+              <h2><BarChart3 size={25} /> Academic Performance Analysis</h2>
+              <p>Summary of recorded results using ECZ-aligned grading bands.</p>
+            </div>
+          </div>
+          {results.length === 0 ? (
+            <div className="student-list-card"><p className="student-empty">Performance analysis will appear after results have been recorded.</p></div>
+          ) : (
+            <>
+              <div className="analytics-summary-grid">
+                <div className="analytics-card"><span>Overall Average</span><strong>{overallAverage.toFixed(2)}%</strong></div>
+                <div className="analytics-card"><span>Pass Rate (40%+)</span><strong>{((passedResults / results.length) * 100).toFixed(1)}%</strong></div>
+                <div className="analytics-card"><span>Passed Results</span><strong>{passedResults}</strong></div>
+                <div className="analytics-card"><span>Failed Results</span><strong>{failedResults}</strong></div>
+              </div>
+              <div className="analytics-panels">
+                <div className="student-list-card">
+                  <h3>Grade Distribution</h3>
+                  <div className="grade-distribution">
+                    {[1,2,3,4,5,6,7,8,9].map(grade => (
+                      <div className="grade-distribution-row" key={grade}>
+                        <b>Grade {grade}</b><div className="grade-track"><span style={{ width: `${(gradeCounts[String(grade)] || 0) / results.length * 100}%` }} /></div><span>{gradeCounts[String(grade)] || 0}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="student-list-card">
+                  <h3>Class Performance</h3>
+                  <div className="student-table-wrapper">
+                    <table className="student-table"><thead><tr><th>Class</th><th>Average</th><th>Pass Rate</th><th>Results</th></tr></thead>
+                      <tbody>{classPerformance.map(group => <tr key={group.className}><td>{group.className}</td><td>{group.average.toFixed(2)}%</td><td>{group.passRate.toFixed(1)}%</td><td>{group.count}</td></tr>)}</tbody>
+                    </table>
+                  </div>
+                </div>
+                <div className="student-list-card">
+                  <h3>Subject Performance</h3>
+                  <div className="student-table-wrapper">
+                    <table className="student-table"><thead><tr><th>Subject</th><th>Average</th><th>Pass Rate</th><th>Results</th></tr></thead>
+                      <tbody>{subjectPerformance.map(group => <tr key={group.subject}><td>{group.subject}</td><td>{group.average.toFixed(2)}%</td><td>{group.passRate.toFixed(1)}%</td><td>{group.count}</td></tr>)}</tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </section>
+
         <section className="student-management results-management">
           <div className="student-management-heading">
             <div>
@@ -1042,6 +1171,7 @@ function AdminDashboard({ profile }) {
                       <th>Term</th>
                       <th>Year</th>
                       <th>Score</th>
+                      <th>Grade</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
@@ -1062,8 +1192,10 @@ function AdminDashboard({ profile }) {
                           <td>{result.term}</td>
                           <td>{result.academic_year}</td>
                           <td>{Number(result.score).toFixed(2)}%</td>
+                          <td><span className="grade-pill">{getGrade(result.score).grade} - {getGrade(result.score).description}</span></td>
                           <td>
                             <div className="student-row-actions">
+                              {student && <button title="Download student report (PDF)" onClick={() => printStudentReport(student, results.filter(item => item.student_id === student.id))}><FileDown size={16} /></button>}
                               <button title="Edit result" onClick={() => openEditResultForm(result)}>
                                 <Pencil size={16} />
                               </button>
@@ -1394,8 +1526,9 @@ function StudentDashboard({ profile }) {
               <div className="student-management-heading">
                 <div>
                   <h2><BookOpen size={25} /> My Academic Results</h2>
-                  <p>Your recorded subject results.</p>
+                  <p>Your recorded subject results and grades.</p>
                 </div>
+                {student && results.length > 0 && <button className="add-student-button" onClick={() => printStudentReport(student, results)}><FileDown size={17} /> Download Report PDF</button>}
               </div>
 
               {!student ? (
@@ -1412,6 +1545,7 @@ function StudentDashboard({ profile }) {
                           <th>Term</th>
                           <th>Academic Year</th>
                           <th>Score</th>
+                          <th>Grade</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1421,6 +1555,7 @@ function StudentDashboard({ profile }) {
                             <td>{result.term}</td>
                             <td>{result.academic_year}</td>
                             <td>{Number(result.score).toFixed(2)}%</td>
+                            <td><span className="grade-pill">{getGrade(result.score).grade} - {getGrade(result.score).description}</span></td>
                           </tr>
                         ))}
                       </tbody>
